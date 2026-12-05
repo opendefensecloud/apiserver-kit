@@ -12,6 +12,10 @@ type BarSpec struct {
 }
 
 type BarStatus struct {
+	// Phase is a short, machine-readable summary of the Bar's state.
+	Phase string `json:"phase,omitempty"`
+	// Message is a human-readable detail about the Bar's state.
+	Message string `json:"message,omitempty"`
 }
 
 // +genclient
