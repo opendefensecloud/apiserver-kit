@@ -84,14 +84,9 @@ func Resource[E resource.Object, T resource.ObjectWithDeepCopy[E]](obj T, gvs ..
 			storage[gr.Resource] = store
 
 			if _, ok := any(obj).(resource.ObjectWithStatusSubResource); ok {
-				statusPrepareForUpdate := func(ctx context.Context, obj, old runtime.Object) {
-					// We copy status to old
-					statusObj := any(obj).(resource.ObjectWithStatusSubResource)
-					statusObj.CopyStatusTo(old)
-					// And use old (with new status) to reset spec of new obj
-					copyableObj := any(obj).(E)
-					copyableOld := any(old).(T)
-					copyableOld.DeepCopyInto(copyableObj)
+				resetFields, err := rest.StatusResetFields(scheme, obj, gvs...)
+				if err != nil {
+					panic(err)
 				}
 				// We need to access the underlying *registry.Store for status subresource.
 				// Use rest.Unwrap to handle both wrapped (storeWithShortNames) and unwrapped cases.
@@ -99,8 +94,11 @@ func Resource[E resource.Object, T resource.ObjectWithDeepCopy[E]](obj T, gvs ..
 				statusStore := *rest.Unwrap(store)
 				statusStore.UpdateStrategy = &rest.PrepareForUpdaterStrategy{
 					RESTUpdateStrategy: statusStore.UpdateStrategy,
-					OverrideFn:         statusPrepareForUpdate,
+					OverrideFn:         prepareForStatusUpdate[E, T],
 				}
+				// Tell the field manager which fields a status update resets, so a
+				// status apply only records (and only conflicts on) status fields.
+				statusStore.ResetFieldsStrategy = resetFields
 				storage[gr.Resource+"/status"] = &statusStore
 			}
 
@@ -116,4 +114,40 @@ func Resource[E resource.Object, T resource.ObjectWithDeepCopy[E]](obj T, gvs ..
 			return apiGroupInfo
 		},
 	}
+}
+
+// prepareForStatusUpdate is the PrepareForUpdate of a /status subresource. It
+// keeps only the request's status and resets everything else to old, the way
+// the status strategies of built-in resources and of custom resources do.
+//
+// Two metadata fields are kept from the request:
+//   - metadata.managedFields: the field manager has already computed it for
+//     this request. Resetting it would drop the status manager's entry, so
+//     server-side apply could never remove a status field it stopped applying.
+//   - metadata.uid: BeforeUpdate validates it against old ("field is
+//     immutable"), which is what makes a uid precondition in the request
+//     work. Resetting it would let an update meant for a deleted object land
+//     on a re-created one of the same name. An empty uid is filled in from old
+//     by BeforeUpdate.
+//
+// All other metadata (labels, annotations, finalizers, owner references, ...)
+// and the spec are taken from old, so a status update never changes them.
+// old is not modified: ValidateUpdate and admission still see the stored
+// object.
+func prepareForStatusUpdate[E resource.Object, T resource.ObjectWithDeepCopy[E]](_ context.Context, obj, old runtime.Object) {
+	newObj := any(obj).(E)
+	reqMeta := newObj.GetObjectMeta()
+	managedFields, uid := reqMeta.ManagedFields, reqMeta.UID
+
+	// Park the request's status on a fresh object, since the copy below
+	// overwrites all of obj.
+	status := newObj.New()
+	any(obj).(resource.ObjectWithStatusSubResource).CopyStatusTo(status)
+
+	any(old).(T).DeepCopyInto(newObj)
+
+	status.(resource.ObjectWithStatusSubResource).CopyStatusTo(obj)
+	newMeta := newObj.GetObjectMeta()
+	newMeta.ManagedFields = managedFields
+	newMeta.UID = uid
 }
