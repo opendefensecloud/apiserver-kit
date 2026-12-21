@@ -21,6 +21,7 @@ import (
 	"k8s.io/apiserver/pkg/endpoints/openapi"
 	genericapiserver "k8s.io/apiserver/pkg/server"
 	genericoptions "k8s.io/apiserver/pkg/server/options"
+	"k8s.io/apiserver/pkg/server/signals"
 	"k8s.io/apiserver/pkg/util/compatibility"
 	utilfeature "k8s.io/apiserver/pkg/util/feature"
 	"k8s.io/component-base/cli"
@@ -261,7 +262,7 @@ func (b *Builder) Execute() int {
 		b.componentGlobalsRegistry = compatibility.DefaultComponentGlobalsRegistry
 	}
 
-	ctx := genericapiserver.SetupSignalContext()
+	ctx := signals.SetupSignalContext()
 	cmd := &cobra.Command{
 		Short: "Launch API server",
 		Long:  "Launch API server",
