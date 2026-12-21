@@ -8,9 +8,9 @@ import (
 
 // Interface provides access to all the informers in this group version.
 type Interface interface {
-	// Bars returns a BarInformer.
+	// Bars returns a TypedBarInformer.
 	Bars() TypedBarInformer
-	// ClusterBars returns a ClusterBarInformer.
+	// ClusterBars returns a TypedClusterBarInformer.
 	ClusterBars() TypedClusterBarInformer
 }
 
