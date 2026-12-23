@@ -33,6 +33,15 @@ func (o *Bar) GetGroupResource() schema.GroupResource {
 	return SchemeGroupVersion.WithResource("bars").GroupResource()
 }
 
+var _ resource.ObjectWithStatusSubResource = &Bar{}
+
+// CopyStatusTo gives Bar a /status subresource.
+func (o *Bar) CopyStatusTo(obj runtime.Object) {
+	if bar, ok := obj.(*Bar); ok {
+		bar.Status = o.Status
+	}
+}
+
 var _ resource.Object = &ClusterBar{}
 
 func (o *ClusterBar) GetObjectMeta() *metav1.ObjectMeta {
