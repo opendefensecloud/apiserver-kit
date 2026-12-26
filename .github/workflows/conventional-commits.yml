@@ -7,4 +7,4 @@ permissions:
   pull-requests: read
 jobs:
   conventional-commits:
-    uses: opendefensecloud/dev-kit/.github/workflows/conventional-commits.yml@983ddfc02224cbb84e8fdf875683525881b96a72 # v4.0.0
+    uses: opendefensecloud/dev-kit/.github/workflows/conventional-commits.yml@1c311e818d2d2138e5121027f21195457d3821ba # v5.2.0
